@@ -1,0 +1,9 @@
+{
+  "name": "moving-picture",
+  "version": "1.0.0",
+  "description": "AI-powered 3D Rigging and Animation Web App using Gemini 3.5 Flash API",
+  "main": "index.html",
+  "dependencies": {
+    "@google/generative-ai": "^0.21.0"
+  }
+}

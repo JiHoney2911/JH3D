@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Moving Picture - 3D 관절 모션 뷰어</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-color: #0d1117;
+      --card-bg: #161b22;
+      --accent: #58a6ff;
+      --text: #c9d1d9;
+      --text-bright: #ffffff;
+      --border: #30363d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', sans-serif; }
+    body { background-color: var(--bg-color); color: var(--text); padding: 20px; }
+    
+    header { text-align: center; margin-bottom: 25px; border-bottom: 1px solid var(--border); padding-bottom: 15px; }
+    header h1 { color: var(--text-bright); font-size: 2rem; }
+    header p { color: #8b949e; margin-top: 5px; }
+
+    .main-container { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 850px) { .main-container { grid-template-columns: 1fr; } }
+
+    .panel { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .panel h2 { color: var(--text-bright); font-size: 1.2rem; margin-bottom: 15px; }
+
+    .drop-zone { border: 2px dashed var(--accent); border-radius: 8px; padding: 25px; text-align: center; cursor: pointer; background: rgba(88, 166, 255, 0.03); }
+    .drop-zone input { display: none; }
+    .preview-img { max-width: 100%; max-height: 180px; margin-top: 10px; border-radius: 6px; display: none; border: 1px solid var(--border); object-fit: contain; }
+
+    .motion-group { margin-top: 15px; }
+    label { display: block; margin-bottom: 8px; font-weight: bold; color: var(--text-bright); }
+    select, button { width: 100%; padding: 12px; border-radius: 6px; border: 1px solid var(--border); background: #21262d; color: var(--text-bright); font-size: 1rem; margin-bottom: 12px; }
+    
+    button.btn-primary { background: linear-gradient(135deg, #1f6feb, #238636); border: none; cursor: pointer; font-weight: bold; }
+    button.btn-primary:hover { opacity: 0.9; }
+
+    #viewer-container { width: 100%; height: 420px; background: #11161d; border-radius: 8px; overflow: hidden; position: relative; border: 1px solid var(--border); }
+
+    .slider-container { margin-top: 15px; }
+    .slider-container input { width: 100%; accent-color: var(--accent); }
+
+    .json-tag { background: #0d1117; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.85rem; max-height: 140px; overflow-y: auto; color: #7ee787; border: 1px solid var(--border); white-space: pre-wrap; }
+    .loading-spinner { display: none; text-align: center; margin: 15px 0; color: var(--accent); font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎨 Moving Picture (gemini-3.5-flash 전용) ✨</h1>
+    <p>3D 관절 모션 뷰어 완벽 구동 및 Gemini 3.5 Flash 모델 연동</p>
+  </header>
+
+  <div class="main-container">
+    <div class="panel">
+      <h2>1. 이미지 업로드 & 모션 선택</h2>
+      <div class="drop-zone" onclick="document.getElementById('fileInput').click()">
+        <p id="dropText">📸 손그림 또는 일러스트 이미지를 업로드하세요</p>
+        <img id="uploadPreview" class="preview-img" alt="업로드 이미지 미리보기">
+        <input type="file" id="fileInput" accept="image/*" onchange="handleFileSelect(event)">
+      </div>
+
+      <div class="motion-group">
+        <label for="actionPreset">2. 애니메이션 프리셋 선택</label>
+        <select id="actionPreset">
+          <option value="원펀치 영웅 돌진 및 격투 모션">🔥 원펀치 영웅 돌진 및 격투</option>
+          <option value="4개 팔 연속 난타 & 날개 비상 모션">🪽 4개 팔 연속 난타 & 날개 비상</option>
+          <option value="초사이어인 기 방출 및 회전 점프">⚡ 초사이어인 기 방출 및 회전</option>
+          <option value="K-POP 아이돌 웨이브 댄스">💃 K-POP 아이돌 웨이브 댄스</option>
+        </select>
+      </div>
+
+      <button class="btn-primary" onclick="processImage()">🚀 3D 관절 변환 & 모션 시작</button>
+
+      <div class="loading-spinner" id="loading">
+        <p>🔮 gemini-3.5-flash 모델이 이미지의 관절 구조를 분석 중입니다...</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>2. 3D 관절 모션 뷰어</h2>
+      <div id="viewer-container"></div>
+
+      <div class="slider-container">
+        <label>🔄 360도 회전 시각화: <span id="angleText">0°</span></label>
+        <input type="range" id="rotateSlider" min="0" max="360" value="0" oninput="update3DRotation(this.value)">
+      </div>
+
+      <div style="margin-top: 15px;">
+        <label>🔍 AI 뼈대 & 관절 좌표 데이터</label>
+        <div class="json-tag" id="analysisResult">이미지를 업로드하고 변환 버튼을 누르면 관절 데이터가 표시됩니다.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentBase64 = null;
+    let scene, camera, renderer, characterMesh, skeletonGroup;
+    let jointMeshes = [];
+    let jointLines = [];
+    let isAnimating = false;
+    let clock = new THREE.Clock();
+
+    function init3D() {
+      const container = document.getElementById('viewer-container');
+      container.innerHTML = '';
+
+      const width = container.clientWidth || 500;
+      const height = container.clientHeight || 420;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x11161d);
+
+      camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+      camera.position.set(0, 0, 6);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      window.addEventListener('resize', onWindowResize);
+      animate3D();
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('viewer-container');
+      if (!container || !renderer || !camera) return;
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    }
+
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        currentBase64 = evt.target.result;
+        const preview = document.getElementById('uploadPreview');
+        preview.src = currentBase64;
+        preview.style.display = 'block';
+        document.getElementById('dropText').style.display = 'none';
+
+        // 이미지 미리보기 업로드 시 초기 기본 관절 표시
+        const defaultJoints = [
+          { name: "head", x: 50, y: 15, ampX: 2, ampY: 5, freq: 1.2, phase: 0 },
+          { name: "chest", x: 50, y: 35, ampX: 1, ampY: 3, freq: 1.2, phase: 0.2 },
+          { name: "left_arm", x: 30, y: 42, ampX: 15, ampY: 10, freq: 2.0, phase: 0.5 },
+          { name: "right_arm", x: 70, y: 42, ampX: -15, ampY: 10, freq: 2.0, phase: 0.5 },
+          { name: "left_leg", x: 40, y: 75, ampX: 8, ampY: 12, freq: 1.5, phase: 0 },
+          { name: "right_leg", x: 60, y: 75, ampX: -8, ampY: 12, freq: 1.5, phase: 0.8 }
+        ];
+        renderImageTo3D(currentBase64, defaultJoints);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function processImage() {
+      if (!currentBase64) {
+        alert('손그림이나 일러스트 이미지를 먼저 업로드해 주세요.');
+        return;
+      }
+
+      const actionPreset = document.getElementById('actionPreset').value;
+      document.getElementById('loading').style.display = 'block';
+
+      try {
+        const response = await fetch('/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageBase64: currentBase64, actionPreset: actionPreset })
+        });
+
+        const data = await response.json();
+        document.getElementById('loading').style.display = 'none';
+
+        if (!data.success) throw new Error(data.error);
+
+        document.getElementById('analysisResult').innerText = JSON.stringify(data.analysis, null, 2);
+        renderImageTo3D(currentBase64, data.analysis.skeletonJoints || []);
+
+      } catch (err) {
+        document.getElementById('loading').style.display = 'none';
+        alert('AI 분석 중 오류가 발생했습니다: ' + err.message + '\n(기본 뼈대 모션으로 구동됩니다.)');
+        
+        const defaultJoints = [
+          { name: "head", x: 50, y: 15, ampX: 3, ampY: 6, freq: 1.2, phase: 0 },
+          { name: "chest", x: 50, y: 35, ampX: 2, ampY: 4, freq: 1.2, phase: 0.2 },
+          { name: "left_arm", x: 30, y: 42, ampX: 20, ampY: 15, freq: 2.5, phase: 0.5 },
+          { name: "right_arm", x: 70, y: 42, ampX: -20, ampY: 15, freq: 2.5, phase: 0.5 },
+          { name: "left_leg", x: 40, y: 75, ampX: 10, ampY: 18, freq: 1.8, phase: 0 },
+          { name: "right_leg", x: 60, y: 75, ampX: -10, ampY: 18, freq: 1.8, phase: 0.8 }
+        ];
+        renderImageTo3D(currentBase64, defaultJoints);
+      }
+    }
+
+    function renderImageTo3D(textureUrl, joints) {
+      if (characterMesh) scene.remove(characterMesh);
+      if (skeletonGroup) scene.remove(skeletonGroup);
+
+      const loader = new THREE.TextureLoader();
+      loader.load(
+        textureUrl,
+        function(texture) {
+          texture.needsUpdate = true;
+
+          const aspect = texture.image.width / texture.image.height;
+          const meshHeight = 3.2;
+          const meshWidth = meshHeight * aspect;
+
+          // MeshBasicMaterial로 조명 영향 없이 밝고 선명하게 렌더링
+          const geometry = new THREE.PlaneGeometry(meshWidth, meshHeight);
+          const material = new THREE.MeshBasicMaterial({
+            map: texture,
+            transparent: true,
+            side: THREE.DoubleSide
+          });
+
+          characterMesh = new THREE.Mesh(geometry, material);
+          characterMesh.position.set(0, 0, 0);
+          scene.add(characterMesh);
+
+          // 관절 및 뼈대 그룹 생성
+          skeletonGroup = new THREE.Group();
+          jointMeshes = [];
+
+          joints.forEach((j) => {
+            const sphereGeo = new THREE.SphereGeometry(0.08, 16, 16);
+            const sphereMat = new THREE.MeshBasicMaterial({ color: 0x00ffcc });
+            const jMesh = new THREE.Mesh(sphereGeo, sphereMat);
+
+            const posX = ((j.x - 50) / 100) * meshWidth;
+            const posY = -((j.y - 50) / 100) * meshHeight;
+
+            jMesh.position.set(posX, posY, 0.1);
+            jMesh.userData = {
+              name: j.name,
+              origX: posX,
+              origY: posY,
+              ampX: j.ampX || 10,
+              ampY: j.ampY || 10,
+              freq: j.freq || 1.5,
+              phase: j.phase || 0
+            };
+
+            skeletonGroup.add(jMesh);
+            jointMeshes.push(jMesh);
+          });
+
+          scene.add(skeletonGroup);
+          isAnimating = true;
+        },
+        undefined,
+        function(err) {
+          console.error("3D 텍스처 로드 실패:", err);
+        }
+      );
+    }
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      const elapsedTime = clock.getElapsedTime();
+
+      // 3D 관절 모션 실시간 연산
+      if (isAnimating && jointMeshes.length > 0) {
+        jointMeshes.forEach((mesh) => {
+          const u = mesh.userData;
+          mesh.position.x = u.origX + Math.sin(elapsedTime * u.freq * 3 + u.phase) * (u.ampX / 250);
+          mesh.position.y = u.origY + Math.cos(elapsedTime * u.freq * 3 + u.phase) * (u.ampY / 250);
+        });
+
+        if (characterMesh) {
+          characterMesh.position.y = Math.sin(elapsedTime * 2) * 0.05;
+        }
+      }
+
+      if (renderer && scene && camera) {
+        renderer.render(scene);
+      }
+    }
+
+    function update3DRotation(val) {
+      document.getElementById('angleText').innerText = val + '°';
+      const rad = (val * Math.PI) / 180;
+      if (characterMesh) characterMesh.rotation.y = rad;
+      if (skeletonGroup) skeletonGroup.rotation.y = rad;
+    }
+
+    window.onload = init3D;
+  </script>
+</body>
+</html>
